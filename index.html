@@ -41,13 +41,11 @@
         .reverse .paper-card { transform: perspective(1000px) rotateY(-25deg) translateZ(-50px) scale(0.9); }
         .paper-card.visible { opacity: 1; transform: perspective(1000px) rotateY(0deg) translateZ(0) scale(1); }
 
-        /* Coffee Stain on Paper */
         .paper-card::before {
             content: ''; position: absolute; top: 15px; right: 15px; width: 100px; height: 100px;
             background: radial-gradient(circle, rgba(101, 67, 33, 0.15) 0%, transparent 70%);
             border-radius: 50%; pointer-events: none;
         }
-        /* Tape on Top */
         .paper-card::after {
             content: ''; position: absolute; top: -15px; left: 50%; transform: translateX(-50%) rotate(-2deg);
             width: 120px; height: 30px; background: rgba(255, 255, 255, 0.4);
@@ -55,7 +53,6 @@
             backdrop-filter: blur(2px); pointer-events: none;
         }
 
-        /* Typography on Paper */
         .paper-card h2 { font-family: 'Playfair Display', serif; font-size: clamp(2rem, 6vw, 3.2rem); margin-bottom: 20px; color: var(--ink); font-style: italic; }
         .paper-card p, .paper-card ul { font-family: 'Special Elite', cursive; font-size: clamp(1rem, 2.5vw, 1.15rem); line-height: 1.9; color: var(--ink); }
         .paper-card ul { list-style: none; }
@@ -308,59 +305,128 @@
         const candleText = document.getElementById('candleText');
         const wishMessage = document.getElementById('wishMessage');
 
+        const MUSIC_SRC = 'music.mp3';
         let isPlaying = false;
 
-        // Music Control Functions
-        function playMusic() {
-            bgMusic.play().catch(e => console.log("Music blocked"));
-            isPlaying = true;
-            musicToggle.classList.add('playing');
-            musicToggle.innerHTML = '<i class="fa-solid fa-pause"></i>';
+        // ============================================================
+        // BULLETPROOF MUSIC CONTROL (MOBILE FIX)
+        // ============================================================
+
+        function updateMusicButton() {
+            if (isPlaying) {
+                musicToggle.classList.add('playing');
+                musicToggle.innerHTML = '<i class="fa-solid fa-pause"></i>';
+            } else {
+                musicToggle.classList.remove('playing');
+                musicToggle.innerHTML = '<i class="fa-solid fa-music"></i>';
+            }
         }
+
+        // Gana band karo
         function stopMusic() {
-            bgMusic.pause();
+            try { bgMusic.pause(); } catch(e) {}
             isPlaying = false;
-            musicToggle.classList.remove('playing');
-            musicToggle.innerHTML = '<i class="fa-solid fa-music"></i>';
+            updateMusicButton();
+        }
+
+        // Gana puri tarah DESTROY karo (mobile ke frozen pages ke liye)
+        // Sirf pause() kaafi nahi - source hi unload kar do!
+        function destroyAudio() {
+            stopMusic();
+            try {
+                bgMusic.pause();
+                bgMusic.removeAttribute('src'); // Source hata do
+                bgMusic.load(); // Force unload
+            } catch(e) {}
+        }
+
+        // Audio wapas load karo (jab zaroorat ho)
+        function restoreAudio() {
+            if (!bgMusic.getAttribute('src')) {
+                bgMusic.setAttribute('src', MUSIC_SRC);
+                bgMusic.load();
+            }
+        }
+
+        // Gana chalao
+        function playMusic() {
+            restoreAudio();
+            const playPromise = bgMusic.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    isPlaying = true;
+                    updateMusicButton();
+                }).catch(e => {
+                    isPlaying = false;
+                    updateMusicButton();
+                });
+            }
         }
 
         // ============================================================
-        // *** FIX #1: BACK BUTTON / PAGE LEAVE -> MUSIC STOP ***
+        // *** FIX 1: HEARTBEAT WATCHDOG (Sabse Powerful Fix) ***
+        // Ye check background me bhi (throttled) chalta rehta hai.
+        // Agar page hidden hai aur gana baj raha hai -> TURANT BAND!
         // ============================================================
-        
-        // Jab page chhup jaye (tab switch ya minimize)
+        setInterval(() => {
+            if (document.hidden && !bgMusic.paused) {
+                stopMusic();
+            }
+        }, 1000);
+
+        // ============================================================
+        // *** FIX 2: visibilitychange ***
+        // Home button / App switch / Tab switch par
+        // ============================================================
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
                 stopMusic();
             }
         });
 
-        // Jab page se bahar jaye (back button, other site, ya browser close)
+        // ============================================================
+        // *** FIX 3: pagehide - Back button / dusri site / browser close ***
+        // Yahan audio ko DESTROY karte hain (sirf pause nahi)
+        // ============================================================
         window.addEventListener('pagehide', () => {
-            stopMusic();
-            bgMusic.currentTime = 0;
+            destroyAudio();
         });
 
-        // Backup fix - browser close hone par
         window.addEventListener('beforeunload', () => {
-            stopMusic();
+            destroyAudio();
         });
 
         // ============================================================
-        // *** FIX #2: BACK SE WAPAS AANE PAR FULL RESET ***
+        // *** FIX 4: blur - Kuch purane mobile browsers ke liye ***
         // ============================================================
-        
-        // Jab bfcache se page wapas restore ho (back button dabane par)
+        window.addEventListener('blur', () => {
+            setTimeout(() => {
+                if (document.hidden) stopMusic();
+            }, 300);
+        });
+
+        // ============================================================
+        // *** FIX 5: freeze event (Naye Android Chrome ke liye) ***
+        // Page freeze hone par audio destroy
+        // ============================================================
+        if ('onfreeze' in document) {
+            document.addEventListener('freeze', () => {
+                destroyAudio();
+            });
+        }
+
+        // ============================================================
+        // *** FIX 6: pageshow - Back se wapas aane par FULL RESET ***
+        // ============================================================
         window.addEventListener('pageshow', (event) => {
+            // bfcache se wapas aaye (back button dabaya)
             if (event.persisted) {
-                // Sab kuch fresh state me reset kar do
-                stopMusic();
-                bgMusic.currentTime = 0;
+                destroyAudio();
                 
-                // Intro screen wapas show karo
+                // Intro screen wapas lao
                 introScreen.classList.remove('hide');
                 
-                // Scroll ko starting me le jao
+                // Scroll shuru me le jao
                 scrollContainer.scrollTo(0, 0);
                 
                 // Candle reset
@@ -370,10 +436,18 @@
                 
                 // Saari animations reset
                 document.querySelectorAll('.visible').forEach(el => el.classList.remove('visible'));
+                
+                // Audio state reset
+                isPlaying = false;
+                updateMusicButton();
             }
         });
 
-        // Start Button - Letter Open karo
+        // ============================================================
+        // NORMAL FLOW
+        // ============================================================
+
+        // Start Button
         startBtn.addEventListener('click', () => {
             introScreen.classList.add('hide');
             playMusic();
@@ -383,7 +457,7 @@
             }, 1200);
         });
 
-        // Music Toggle Button - Manual on/off
+        // Music Toggle Button
         musicToggle.addEventListener('click', () => {
             if (isPlaying) {
                 stopMusic();
