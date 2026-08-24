@@ -29,7 +29,6 @@
         /* Vintage Paper Card */
         .paper-card {
             position: relative; max-width: 450px; width: 100%; background-color: var(--paper);
-            /* Paper Texture */
             background-image: 
                 radial-gradient(circle at 50% 50%, rgba(139, 90, 43, 0.05) 1px, transparent 2px), 
                 linear-gradient(135deg, rgba(0,0,0,0.02) 25%, transparent 25%, transparent 50%, rgba(0,0,0,0.02) 50%, rgba(0,0,0,0.02) 75%, transparent 75%, transparent 100%);
@@ -37,7 +36,6 @@
             border: none; border-radius: 2px;
             box-shadow: 0 20px 50px rgba(0,0,0,0.9), inset 0 0 60px rgba(139, 90, 43, 0.2);
             padding: 45px 35px;
-            /* 3D Unfold Animation */
             opacity: 0; transform: perspective(1000px) rotateY(25deg) translateZ(-50px) scale(0.9); transition: all 1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         }
         .reverse .paper-card { transform: perspective(1000px) rotateY(-25deg) translateZ(-50px) scale(0.9); }
@@ -92,6 +90,12 @@
         .start-btn { background: transparent; color: var(--gold); border: 1px solid var(--gold); padding: 20px 60px; font-size: 1.4rem; border-radius: 50px; cursor: pointer; transition: all 0.5s; font-family: 'Special Elite'; }
         .start-btn:hover { background: var(--gold); color: var(--velvet); box-shadow: 0 0 40px rgba(255,215,0,0.5); transform: scale(1.05); }
 
+        /* Music Control Button */
+        .music-toggle { position: fixed; top: 20px; right: 20px; width: 50px; height: 50px; border-radius: 50%; border: 1px solid rgba(255,215,0,0.4); background: rgba(255,255,255,0.05); backdrop-filter: blur(10px); color: var(--gold); font-size: 1.1rem; cursor: pointer; z-index: 200; transition: all 0.3s; display: flex; align-items: center; justify-content: center; }
+        .music-toggle:hover { background: var(--gold); color: var(--velvet); }
+        .music-toggle.playing { animation: spinDisc 3s linear infinite; }
+        @keyframes spinDisc { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
         /* Ending Page - Magical Candle */
         .ending-section { flex-direction: column; text-align: center; }
         .candle-container { position: relative; width: 100px; height: 250px; margin-bottom: 50px; cursor: pointer; opacity: 0; transform: scale(0.8); transition: all 1s ease 0.5s; }
@@ -128,6 +132,7 @@
             .nav-arrows { bottom: 15px; right: 15px; }
             .nav-btn { width: 40px; height: 40px; }
             .dots-container { bottom: 20px; }
+            .music-toggle { top: 15px; right: 15px; width: 45px; height: 45px; }
         }
     </style>
 </head>
@@ -135,6 +140,9 @@
 
     <div id="cursor-heart"></div>
     <div class="bg-elements" id="bgElements"></div>
+
+    <!-- Music Toggle Button -->
+    <button id="musicToggle" class="music-toggle"><i class="fa-solid fa-music"></i></button>
 
     <div class="intro-screen" id="introScreen">
         <h1 class="intro-title">A Vintage Surprise</h1>
@@ -209,7 +217,7 @@
             </div>
         </section>
 
-        <!-- Memory 6 (Extra Suggestion) -->
+        <!-- Memory 6 -->
         <section class="section reverse">
             <div class="content-wrapper">
                 <div class="image-box"><img src="photo6.jpg" alt="Memory 6"></div>
@@ -224,7 +232,7 @@
             </div>
         </section>
 
-        <!-- Memory 7 (Extra Suggestion) -->
+        <!-- Memory 7 -->
         <section class="section">
             <div class="content-wrapper">
                 <div class="image-box"><img src="photo7.jpg" alt="Memory 7"></div>
@@ -235,7 +243,7 @@
             </div>
         </section>
 
-        <!-- Memory 8 (Extra Suggestion) -->
+        <!-- Memory 8 -->
         <section class="section reverse">
             <div class="content-wrapper">
                 <div class="image-box"><img src="photo8.jpg" alt="Memory 8"></div>
@@ -276,7 +284,7 @@
     <div class="dots-container" id="dotsContainer"></div>
 
     <script>
-        // Floating Background Elements (Autumn/Vintage Vibes)
+        // Floating Background Elements
         const bgElements = document.getElementById('bgElements');
         const emojis = ['🍂', '✨', '📜', '🤎', '💫', '💌', '🍁'];
         for(let i=0; i<25; i++) {
@@ -290,28 +298,107 @@
             bgElements.appendChild(petal);
         }
 
-        // Intro & Music
+        // Core Elements
         const introScreen = document.getElementById('introScreen');
         const startBtn = document.getElementById('startBtn');
         const bgMusic = document.getElementById('bg-music');
         const scrollContainer = document.getElementById('scrollContainer');
+        const musicToggle = document.getElementById('musicToggle');
+        const candleContainer = document.getElementById('candleContainer');
+        const candleText = document.getElementById('candleText');
+        const wishMessage = document.getElementById('wishMessage');
 
+        let isPlaying = false;
+
+        // Music Control Functions
+        function playMusic() {
+            bgMusic.play().catch(e => console.log("Music blocked"));
+            isPlaying = true;
+            musicToggle.classList.add('playing');
+            musicToggle.innerHTML = '<i class="fa-solid fa-pause"></i>';
+        }
+        function stopMusic() {
+            bgMusic.pause();
+            isPlaying = false;
+            musicToggle.classList.remove('playing');
+            musicToggle.innerHTML = '<i class="fa-solid fa-music"></i>';
+        }
+
+        // ============================================================
+        // *** FIX #1: BACK BUTTON / PAGE LEAVE -> MUSIC STOP ***
+        // ============================================================
+        
+        // Jab page chhup jaye (tab switch ya minimize)
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                stopMusic();
+            }
+        });
+
+        // Jab page se bahar jaye (back button, other site, ya browser close)
+        window.addEventListener('pagehide', () => {
+            stopMusic();
+            bgMusic.currentTime = 0;
+        });
+
+        // Backup fix - browser close hone par
+        window.addEventListener('beforeunload', () => {
+            stopMusic();
+        });
+
+        // ============================================================
+        // *** FIX #2: BACK SE WAPAS AANE PAR FULL RESET ***
+        // ============================================================
+        
+        // Jab bfcache se page wapas restore ho (back button dabane par)
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) {
+                // Sab kuch fresh state me reset kar do
+                stopMusic();
+                bgMusic.currentTime = 0;
+                
+                // Intro screen wapas show karo
+                introScreen.classList.remove('hide');
+                
+                // Scroll ko starting me le jao
+                scrollContainer.scrollTo(0, 0);
+                
+                // Candle reset
+                candleContainer.classList.remove('blown');
+                candleText.style.display = 'block';
+                wishMessage.style.display = 'none';
+                
+                // Saari animations reset
+                document.querySelectorAll('.visible').forEach(el => el.classList.remove('visible'));
+            }
+        });
+
+        // Start Button - Letter Open karo
         startBtn.addEventListener('click', () => {
             introScreen.classList.add('hide');
-            bgMusic.play().catch(e => console.log("Music blocked"));
+            playMusic();
             setTimeout(() => {
                 const sections = document.querySelectorAll('.section');
                 if (sections.length > 1) sections[1].scrollIntoView({ behavior: 'smooth' });
             }, 1200);
         });
 
-        // Navigation
+        // Music Toggle Button - Manual on/off
+        musicToggle.addEventListener('click', () => {
+            if (isPlaying) {
+                stopMusic();
+            } else {
+                playMusic();
+            }
+        });
+
+        // Navigation Arrows
         const prevBtn = document.getElementById('prevBtn');
         const nextBtn = document.getElementById('nextBtn');
         prevBtn.addEventListener('click', () => scrollContainer.scrollBy({ left: -window.innerWidth, behavior: 'smooth' }));
         nextBtn.addEventListener('click', () => scrollContainer.scrollBy({ left: window.innerWidth, behavior: 'smooth' }));
 
-        // Dots
+        // Dots Navigation
         const sections = document.querySelectorAll('.section');
         const dotsContainer = document.getElementById('dotsContainer');
         sections.forEach((sec, i) => {
@@ -376,9 +463,6 @@
             }
         }
 
-        const candleContainer = document.getElementById('candleContainer');
-        const candleText = document.getElementById('candleText');
-        const wishMessage = document.getElementById('wishMessage');
         candleContainer.addEventListener('click', () => {
             candleContainer.classList.add('blown');
             candleText.style.display = 'none';
